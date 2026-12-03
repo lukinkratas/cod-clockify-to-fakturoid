@@ -6,7 +6,7 @@ Simple "purpose build for Colours of Data consultants" automation script, that 1
 
   - Fill .env file
 
-  - Install Bun
+  - Install [Bun](https://bun.com/)
 
 ```sh
 bun install
