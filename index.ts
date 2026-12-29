@@ -71,19 +71,16 @@ async function getParams() {
   }
 }
 
-const clockifyApiKey = process.env.CLOCKIFY_API_KEY;
-const fakturoidClientId = process.env.FAKTUROID_CLIENT_ID;
-const fakturoidClientSecret = process.env.FAKTUROID_CLIENT_SECRET;
+const { CLOCKIFY_API_KEY, FAKTUROID_CLIENT_ID, FAKTUROID_CLIENT_SECRET } = process.env;
 
-if (!clockifyApiKey || !fakturoidClientId || !fakturoidClientSecret) {
-  console.error(
+if (!CLOCKIFY_API_KEY || !FAKTUROID_CLIENT_ID || !FAKTUROID_CLIENT_SECRET)
+  throw new Error(
     "Missing config - copy .env.example to .env and fill in CLOCKIFY_API_KEY, FAKTUROID_CLIENT_ID, FAKTUROID_CLIENT_SECRET.",
   );
-}
 
 const { year, month, rate, discount } = await getParams();
 
-const clockify = new ClockifyClient(process.env.CLOCKIFY_API_KEY);
+const clockify = new ClockifyClient(CLOCKIFY_API_KEY);
 const { userId, workspaceId } = await clockify.getCurrentUser();
 
 const { startDay, endDay } = monthRange(year, month);
@@ -94,7 +91,7 @@ const clockifySummaryRows = await clockify.generateTimeEntrySummaryReport(
   endDay,
 );
 
-const fakturoid = new FakturoidClient(fakturoidClientId, fakturoidClientSecret);
+const fakturoid = new FakturoidClient(FAKTUROID_CLIENT_ID, FAKTUROID_CLIENT_SECRET);
 
 const fakturoidSlug = await fakturoid.getCurrentUserSlug();
 
