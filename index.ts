@@ -91,12 +91,12 @@ const clockifySummaryRows = await clockify.generateTimeEntrySummaryReport(
   endDay,
 );
 
-const fakturoid = new FakturoidClient(FAKTUROID_CLIENT_ID, FAKTUROID_CLIENT_SECRET);
+const fakturoid = await FakturoidClient.create(FAKTUROID_CLIENT_ID, FAKTUROID_CLIENT_SECRET);
 
-const fakturoidSlug = await fakturoid.getCurrentUserSlug();
+const slug = await fakturoid.getUserSlug();
 
 // subjects/kontakty name have to contain "Colours of Data" and have country set to CZ or GB
-const codSubjects = await fakturoid.searchSubjects(fakturoidSlug, "Colours of Data");
+const codSubjects = await fakturoid.searchSubjects(slug, "Colours of Data");
 
 // discount goes to the CZ invoice only, so always process CZ first
 codSubjects.sort((a, b) => Number(b.country === "CZ") - Number(a.country === "CZ"));
@@ -131,10 +131,10 @@ for (const [idx, subject] of codSubjects.entries()) {
       // language: "cz",
     };
 
-    const { invoiceId, pdfUrl, num } = await fakturoid.createInvoice(fakturoidSlug, payload);
+    const { id, pdf_url, number } = await fakturoid.createInvoice(slug, payload);
 
-    const pdf = await fakturoid.downloadInvoicePdf(pdfUrl);
-    const path = `${INVOICE_DIR}/${num}_${subject.country}_${invoiceId}.pdf`;
+    const pdf = await fakturoid.downloadInvoicePdf(pdf_url);
+    const path = `${INVOICE_DIR}/${number}_${subject.country}_${id}.pdf`;
     await Bun.write(path, pdf);
     console.log(`  saved ${path} (${pdf.byteLength} bytes)`);
   }

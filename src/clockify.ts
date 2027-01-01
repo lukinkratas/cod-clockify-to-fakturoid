@@ -42,8 +42,6 @@ function toRows(summary: SummaryResponse): SummaryRowEnriched[] {
   }));
 }
 
-const DEFAULT_HEADERS = { "Content-Type": "application/json" };
-
 export class ClockifyClient {
   constructor(private readonly apiKey: string) {
     if (!apiKey) throw new Error("CLOCKIFY_API_KEY is not set");
@@ -53,7 +51,7 @@ export class ClockifyClient {
     return await fetchJson<T>(url, {
       ...init,
       headers: {
-        ...DEFAULT_HEADERS,
+        "Content-Type": "application/json",
         "X-Api-Key": this.apiKey,
       },
     });

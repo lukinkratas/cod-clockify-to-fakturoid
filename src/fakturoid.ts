@@ -10,7 +10,13 @@ type UserResponse = {
 
 type InvoiceResponse = {
   id: string;
+  html_url: string;
+  public_html_url: string;
+  pdf_url: string;
+  number: string;
 };
+
+type CreatedInvoice = Pick<InvoiceResponse, "id" | "pdf_url" | "number">;
 
 export type TimeEntry = {
   name: string;
@@ -76,14 +82,19 @@ export function toDiscountLine(lines: InvoiceLine[], discount: number): InvoiceL
 }
 
 export class FakturoidClient {
-  private token: string | null = null;
+  private constructor(private readonly accessToken: string) {}
 
-  constructor(
-    private readonly clientId: string,
-    private readonly clientSecret: string,
-  ) {
-    if (!clientId || !clientSecret)
-      throw new Error("FAKTUROID_CLIENT_ID / FAKTUROID_CLIENT_SECRET is not set");
+  static async create(clientId: string, clientSecret: string): Promise<FakturoidClient> {
+    const { access_token } = await fetchJson<AuthResponse>(`${API_BASE}/oauth/token`, {
+      method: "POST",
+      headers: {
+        ...DEFAULT_HEADERS,
+        Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
+      },
+      body: JSON.stringify({ grant_type: "client_credentials" }),
+    });
+
+    return new FakturoidClient(access_token);
   }
 
   private async request<T>(url: string | URL, init?: RequestInit): Promise<T> {
@@ -91,32 +102,16 @@ export class FakturoidClient {
       ...init,
       headers: {
         ...DEFAULT_HEADERS,
-        Authorization: `Bearer ${await this.getAccessToken()}`,
+        Authorization: `Bearer ${this.accessToken}`,
       },
     });
   }
 
-  private async getAccessToken(): Promise<String> {
-    if (this.token) return this.token;
-
-    const authResponse = await fetchJson<AuthResponse>(`${API_BASE}/oauth/token`, {
-      method: "POST",
-      headers: {
-        ...DEFAULT_HEADERS,
-        Authorization: `Basic ${btoa(`${this.clientId}:${this.clientSecret}`)}`,
-      },
-      body: JSON.stringify({ grant_type: "client_credentials" }),
-    });
-
-    this.token = authResponse.access_token;
-    return this.token;
-  }
-
-  async getCurrentUserSlug(): Promise<UserResponse> {
-    const userResponse = await this.request<UserResponse>(`${API_BASE}/user.json`);
+  async getUserSlug(): Promise<string> {
+    const { accounts } = await this.request<UserResponse>(`${API_BASE}/user.json`);
 
     // parse
-    const slugs = userResponse.accounts.map((a) => a.slug);
+    const slugs = accounts.map((a) => a.slug);
     console.log({
       slugs,
       slug: slugs[0],
@@ -139,8 +134,8 @@ export class FakturoidClient {
     return codSubjects;
   }
 
-  async createInvoice(slug: string, payload: InvoicePayload): Promise<InvoiceResponse> {
-    const invoiceResponse = await this.request<InvoiceResponse>(
+  async createInvoice(slug: string, payload: InvoicePayload): Promise<CreatedResponse> {
+    const { id, html_url, public_html_url, pdf_url, number } = await this.request<InvoiceResponse>(
       `${API_BASE}/accounts/${slug}/invoices.json`,
       {
         method: "POST",
@@ -149,34 +144,21 @@ export class FakturoidClient {
     );
 
     // parse
-    const invoiceId = invoiceResponse.id;
-    const htmlUrl = invoiceResponse.html_url;
-    const publicHtmlUrl = invoiceResponse.public_html_url;
-    const pdfUrl = invoiceResponse.pdf_url;
-    const num = invoiceResponse.number;
-    console.log({ invoiceId, htmlUrl, publicHtmlUrl, pdfUrl, number: num });
-    return { invoiceId, pdfUrl, num };
+    console.log({ id, html_url, public_html_url, pdf_url, number });
+    return { id, pdf_url, number };
   }
 
-  async downloadInvoicePdf(
-    pdfUrl: string,
-    { attempts = 10, delayMs = 1500 } = {},
-  ): Promise<Uint8Array> {
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-      const res = await fetch(pdfUrl, {
-        headers: {
-          ...DEFAULT_HEADERS,
-          Authorization: `Bearer ${await this.getAccessToken()}`,
-        },
-      });
+  async downloadInvoicePdf(pdfUrl: string): Promise<Uint8Array> {
+    const res = await fetch(pdfUrl, {
+      headers: {
+        ...DEFAULT_HEADERS,
+        Authorization: `Bearer ${this.accessToken}`,
+      },
+    });
 
-      if (res.status === 200) return new Uint8Array(await res.arrayBuffer());
-
-      await Bun.sleep(delayMs);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} ${url}: ${await res.text()}`);
     }
-
-    throw new Error(
-      `Fakturoid PDF for invoice ${invoiceId} was still generating after ${attempts} tries`,
-    );
+    return new Uint8Array(await res.arrayBuffer());
   }
 }
