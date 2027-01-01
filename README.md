@@ -1,6 +1,9 @@
 # Clockify to Fakturoid
 
-Simple "purpose build for Colours of Data consultants" automation script, that 1. fetches per month summary of time-entries report. 2. Creates invoice(s) (CZ/UK time -entries separately) and 3. Downloads invoices as pdf locally.
+![Bun](https://img.shields.io/badge/Bun-000000?style=for-the-badge&logo=bun&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+
+Script for "purpose build for Colours of Data consultants", that 1. fetches per month summary of time-entries report. 2. Creates invoice(s) (CZ/UK time -entries separately) and 3. Downloads invoices as pdfs locally.
 
 ### Prerequisities
 
